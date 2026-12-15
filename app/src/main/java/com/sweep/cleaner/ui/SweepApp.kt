@@ -212,6 +212,38 @@ private fun OverviewScreen(state: CleanerUiState, onOpenCategory: (ClutterCatego
     }
 }
 
+private fun byType(files: List<ClutterFile>) = files.groupBy {
+    when (val type = it.file.extension.uppercase()) {
+        "APK" -> "APK installers"
+        "PDF" -> "PDF documents"
+        "JPG", "JPEG" -> "JPEG images"
+        else -> "$type images"
+    }
+}.toSortedMap()
+
+@Composable
+private fun TypeHeader(title: String, files: List<ClutterFile>, selection: Set<String>? = null,
+                       onSelect: (Boolean) -> Unit = {}) {
+    val count = selection?.let { ids -> files.count { it.id in ids } }
+    val size = remember(files) { formatBytes(files.sumOf { it.sizeBytes }) }
+    Column {
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(if (count == null) "${files.size} selected · $size"
+                     else "$count of ${files.size} selected · $size total",
+                     style = MaterialTheme.typography.bodySmall)
+            }
+            if (count != null) {
+                TextButton(onClick = { onSelect(count != files.size) }) {
+                    Text(if (count == files.size) "Clear" else "Select group")
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ReviewScreen(state: CleanerUiState, viewModel: CleanerViewModel) {
     val visible = remember(state.files, state.activeFilter) {
@@ -221,6 +253,7 @@ private fun ReviewScreen(state: CleanerUiState, viewModel: CleanerViewModel) {
             else -> state.files.filter { it.category == state.activeFilter }
         }
     }
+    val groups = remember(visible) { byType(visible) }
     var pending by remember { mutableStateOf<List<ClutterFile>>(emptyList()) }
     if (pending.isNotEmpty()) {
         AlertDialog(
@@ -229,7 +262,10 @@ private fun ReviewScreen(state: CleanerUiState, viewModel: CleanerViewModel) {
             text = {
                 LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { Text("You can restore these files. Space is freed only after permanent deletion.") }
-                    items(pending) { Text("${it.folderDisplay}/${it.name} · ${formatBytes(it.sizeBytes)}") }
+                    byType(pending).forEach { (title, files) ->
+                        item { TypeHeader(title, files) }
+                        items(files) { Text("${it.folderDisplay}/${it.name} · ${formatBytes(it.sizeBytes)}") }
+                    }
                 }
             },
             confirmButton = { Button(onClick = {
@@ -248,6 +284,16 @@ private fun ReviewScreen(state: CleanerUiState, viewModel: CleanerViewModel) {
                     label = { Text(category?.label ?: "All") })
             }
         }
+        if (visible.isNotEmpty()) {
+            val all = visible.all { it.id in state.selectedIds }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("${visible.size} files in this view", Modifier.weight(1f))
+                OutlinedButton(onClick = { viewModel.selectGroup(visible, !all) }) {
+                    Text(if (all) "Clear all" else "Select all")
+                }
+            }
+        }
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(16.dp),
@@ -255,12 +301,13 @@ private fun ReviewScreen(state: CleanerUiState, viewModel: CleanerViewModel) {
         ) {
             item { Text(if (visible.isEmpty()) "No suggestions here. Try another filter or scan again."
                 else "Tap files to select. Changing filters or rescanning clears your selection.") }
-            items(visible, key = { it.id }) { file ->
-                FileRow(
-                    file = file,
-                    checked = file.id in state.selectedIds,
-                    onToggle = { viewModel.toggleSelection(file.id) }
-                )
+            groups.forEach { (title, files) ->
+                item(key = title) {
+                    TypeHeader(title, files, state.selectedIds) { viewModel.selectGroup(files, it) }
+                }
+                items(files, key = { it.id }) { file ->
+                    FileRow(file, file.id in state.selectedIds) { viewModel.toggleSelection(file.id) }
+                }
             }
         }
         if (state.selectedIds.isNotEmpty()) {

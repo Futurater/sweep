@@ -51,6 +51,13 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(activeFilter = category, selectedIds = emptySet()) }
     }
 
+    fun selectGroup(files: List<ClutterFile>, select: Boolean) {
+        _uiState.update { state ->
+            val ids = files.mapTo(mutableSetOf()) { it.id }
+            state.copy(selectedIds = if (select) state.selectedIds + ids else state.selectedIds - ids)
+        }
+    }
+
     fun toggleSelection(id: String) {
         _uiState.update { state ->
             val next = state.selectedIds.toMutableSet()
