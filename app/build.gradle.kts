@@ -12,9 +12,9 @@ android {
         applicationId = "com.sweep.cleaner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
+        versionCode = 3
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "1.1.0"
+        versionName = "1.2.0"
     }
 
     buildTypes {

@@ -36,6 +36,22 @@ class ScannerTest {
             scanner.resolve(item, true)
             assertEquals("first", item.original.readText())
             assertTrue(scanner.listTrash().isEmpty())
+            fun fixture(name: String): File {
+                val path = File(root, ".SweepTrash/v2/${UUID.randomUUID()}/Download/$name")
+                check(path.parentFile!!.mkdirs())
+                path.writeText("test")
+                return path
+            }
+            val unchanged = fixture("one.pdf")
+            val changed = fixture("two.pdf")
+            val confirmed = scanner.listTrash()
+            changed.appendText("updated")
+            val later = fixture("three.pdf")
+            assertEquals(1, scanner.deleteConfirmed(confirmed))
+            assertFalse(unchanged.exists())
+            assertTrue(changed.exists() && later.exists())
+            assertEquals(2, scanner.deleteConfirmed(scanner.listTrash()))
+            assertTrue(scanner.listTrash().isEmpty())
         } finally {
             root.deleteRecursively()
         }

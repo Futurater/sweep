@@ -80,6 +80,15 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun emptyTrash(confirmed: List<TrashItem>) {
+        if (confirmed.isEmpty() || confirmed != _uiState.value.trashedFiles) return
+        runJob {
+            val deleted = scanner.deleteConfirmed(confirmed)
+            if (deleted == confirmed.size) "Trash emptied."
+            else "Deleted $deleted of ${confirmed.size}. Changed or unavailable files were skipped."
+        }
+    }
+
     fun resolve(item: TrashItem, restore: Boolean) {
         if (item !in _uiState.value.trashedFiles) return
         runJob {

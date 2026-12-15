@@ -391,6 +391,34 @@ private fun RuleSwitch(label: String, checked: Boolean, onChange: (Boolean) -> U
 
 @Composable
 private fun TrashScreen(state: CleanerUiState, viewModel: CleanerViewModel) {
+    var batch by remember { mutableStateOf<List<TrashItem>>(emptyList()) }
+    if (batch.isNotEmpty()) {
+        val summary = remember(batch) {
+            batch.groupingBy { it.file.extension.uppercase().ifBlank { "Other" } }
+                .eachCount().toSortedMap().entries.joinToString(" · ") { "${it.value} ${it.key}" }
+        }
+        AlertDialog(
+            onDismissRequest = { batch = emptyList() },
+            title = { Text("Empty Trash?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Permanently delete ${batch.size} ${if (batch.size == 1) "file" else "files"} (${formatBytes(batch.sumOf { it.size })})?")
+                    Text(summary)
+                    Text("You cannot restore these files after deletion.", fontWeight = FontWeight.Bold)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.emptyTrash(batch)
+                    batch = emptyList()
+                }, colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )) { Text("Delete all forever") }
+            },
+            dismissButton = { TextButton(onClick = { batch = emptyList() }) { Text("Cancel") } }
+        )
+    }
     var pending by remember { mutableStateOf<TrashItem?>(null) }
     pending?.let { item ->
         AlertDialog(
@@ -409,6 +437,14 @@ private fun TrashScreen(state: CleanerUiState, viewModel: CleanerViewModel) {
         item {
             Text(if (state.trashedFiles.isEmpty()) "Trash is empty."
                 else "${formatBytes(state.trashedFiles.sumOf { it.size })} in Trash · Files stay here until you restore or delete them.")
+        }
+        if (state.trashedFiles.isNotEmpty()) {
+            item {
+                OutlinedButton(onClick = { batch = state.trashedFiles.toList() },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("Empty Trash (${state.trashedFiles.size})", color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
         items(state.trashedFiles, key = { it.file.path }) { item ->
             OutlinedCard(Modifier.fillMaxWidth()) {

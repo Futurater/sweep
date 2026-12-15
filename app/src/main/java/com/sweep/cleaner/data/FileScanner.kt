@@ -116,6 +116,22 @@ class FileScanner(private val context: Context, private val root: File = Environ
             }.toList()
     }
 
+    suspend fun deleteConfirmed(confirmed: List<TrashItem>): Int = withContext(Dispatchers.IO) {
+        confirmed.count { item ->
+            try {
+                require(item.file.toPath().normalize().startsWith(trashDir.toPath()))
+                resolve(item, false)
+                true
+            } catch (_: java.io.IOException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            } catch (_: IllegalArgumentException) {
+                false
+            }
+        }
+    }
+
     suspend fun resolve(item: TrashItem, restore: Boolean) = withContext(Dispatchers.IO) {
         require(unchanged(item.file, item.size, item.modified))
         if (restore) move(item.file, item.original)
